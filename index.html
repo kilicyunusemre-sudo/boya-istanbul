@@ -125,7 +125,7 @@ let ac;const tone=(f,t=.12,type='sine',v=.12,w=0,to)=>{try{if(st.mute)return;act
 // marş: her darbe melodinin sıradaki parçasını çalar; hızlı dokununca parçalar sıraya girer ve tempo hızlanır
 let bus,cur=0,pos=0,song=SONG[0],mel=0;
 const actx=()=>{ac??=new AudioContext;if(ac.state=='suspended')ac.resume();return ac};
-function hush(){if(bus&&ac){const b=bus;try{b.gain.cancelScheduledValues(ac.currentTime);b.gain.setTargetAtTime(0,ac.currentTime,.06);setTimeout(()=>b.disconnect(),500)}catch{}}bus=null;cur=0}
+function hush(){clearInterval(tick);tick=0;E=null;if(bus&&ac){const b=bus;try{b.gain.cancelScheduledValues(ac.currentTime);b.gain.setTargetAtTime(0,ac.currentTime,.06);setTimeout(()=>b.disconnect(),500)}catch{}}bus=null;cur=0}
 function busOn(){if(!bus){bus=ac.createGain();bus.gain.value=st.mute?0:.8;const c=ac.createDynamicsCompressor();bus.connect(c).connect(ac.destination)}return bus}
 let nz;function noise(t,d,f,v,type='highpass'){if(!nz){nz=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const a=nz.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nz;q.type=type;q.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(q).connect(g).connect(bus);s.start(t);s.stop(t+d)}
 const drum=(t,v)=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(48,t+.18);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.38);o.connect(g).connect(bus);o.start(t);o.stop(t+.4);noise(t,.03,900,v*.3,'lowpass')};
@@ -144,7 +144,17 @@ function part(s,from,len,t,speed=1){const T=total(s),z=60/s.q/4/speed;let u=0,i=
  return t+len*z}
 // ezgi, darbe sayısına nota başlarından bölünür: son darbe ezginin sonunu çalar (çok darbeli tahtada ezgi birkaç kez döner)
 function split(s,n){const T=total(s),ps=Math.max(1,Math.round(n*s.c*.8/T)),o=[];let u=0;for(let k=0;k<ps;k++)for(const[p,d]of s.n){if(p)o.push(u);u+=d}const c=[0];for(let k=1;k<n;k++){const w=u*k/n;let j=o.findIndex(x=>x>c[k-1]);while(j+1<o.length-(n-k)+1&&Math.abs(o[j+1]-w)<=Math.abs(o[j]-w))j++;c.push(o[j])}c.push(u);return c}
-function sing(n){try{actx();busOn();const now=ac.currentTime+.02,lag=cur-now,k=n-G.live.size-1;cur=part(song,G.cut[k],G.cut[k+1]-G.cut[k],Math.max(now,cur),n>12&&lag>2.5?1.2:1);pos=G.cut[k+1];mel++;if(k==n-1){drum(cur,.7);noise(cur,1.6,5200,.14)}}catch{}}
+// tempo oyuncunun basışını izler: her basışta kalan ezgi, son basışların aralığına sığacak hıza ayarlanır
+let E=null,tick=0;
+function engine(){const T=total(song),U=G.cut[G.n],ev=[];let u=0;for(let k=0;k<Math.round(U/T);k++)for(const[p,d]of song.n){if(p)ev.push([u,0,p,d]);u+=d}
+ for(let b=0;b<U;b+=song.bar)for(const[o,v]of song.d)if(b+o<U-1e-6)ev.push([b+o,1,v,!o]);ev.push([U,2]);ev.sort((a,b)=>a[0]-b[0]||b[1]-a[1]);const v0=song.q/15;return{ev,i:0,p:0,at:0,v0,v:v0,to:0,iv:U/G.n/v0,last:0}}
+function pump(){if(!E||!ac||!bus)return;const now=ac.currentTime;while(E.i<E.ev.length){const e=E.ev[E.i];if(e[0]>=E.to)break;const te=Math.max(now+.004,E.at+(e[0]-E.p)/E.v);if(te>now+.09)break;E.p=e[0];E.at=te;E.i++;
+  if(!e[1])voice(e[2],te,e[3]/E.v,song.k);else if(e[1]==1){drum(te,e[2]);if(song.k=='z'){if(e[3])noise(te,.5,6500,.07);else noise(te,.05,2600,.06,'bandpass')}}else{drum(te,.7);noise(te,1.6,5200,.14)}}
+ if(E.i>=E.ev.length||E.ev[E.i][0]>=E.to){clearInterval(tick);tick=0}}
+function sing(n){try{actx();busOn();E??=engine();const now=ac.currentTime,k=n-G.live.size,gap=now-E.last;if(E.last&&gap<2.5)E.iv=E.iv*.45+gap*.55;E.last=now;
+  // çalma kafasını şimdiye getir, sonra yeni hızı uygula
+  if(now>E.at){E.p=Math.min(E.ev[E.i]?.[0]??E.p,E.p+(now-E.at)*E.v,Math.max(E.to,E.p));E.at=now}
+  E.to=k==n?1e9:G.cut[k];const left=G.cut[k]-E.p;E.v=Math.max(E.v0*.6,Math.min(E.v0*4,Math.sqrt(left*G.cut[n]/n)/Math.max(.09,E.iv)));pos=G.cut[k];cur=E.at+left/E.v;mel++;pump();if(!tick)tick=setInterval(pump,20)}catch{}}
 function whole(){hush();actx();busOn();cur=part(song,0,total(song),ac.currentTime+.05);drum(cur,.7);noise(cur,1.4,5200,.12);return cur-ac.currentTime}
 // fırça hışırtısı: kısa filtreli gürültü
 let nb;const swish=()=>{try{if(st.mute)return;if(!nb){nb=ac.createBuffer(1,ac.sampleRate*.35,ac.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/d.length)}const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nb;f.type='bandpass';f.frequency.value=2400;f.Q.value=.8;g.gain.value=.09;s.connect(f).connect(g).connect(ac.destination);s.start()}catch{}};
