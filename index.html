@@ -213,8 +213,8 @@ function at(e){const{s,x,y,r}=geo(),X=(e.clientX-r.left-x)/s-.5,Y=(e.clientY-r.t
 function gap(s){let[x,y]=s.p[s.p.length-1],n=0;const o=new Set;for(const k of G.live)for(const q of G.B.S[k].p)o.add(q[1]*G.B.W+q[0]);for(;;){x+=s.d[0];y+=s.d[1];if(x<0||y<0||x>=G.B.W||y>=G.B.H||o.has(y*G.B.W+x))return n;n++}}
 function tap(k){const s=G.B.S[k],now=performance.now(),w=stuck(s);if(G.over||G.an.has(k))return;G.idle=now;G.hint=-1;$('hint').classList.remove('pulse');
  if(w=='lock'||w=='ice'){G.an.set(k,{t:now,shake:1});tone(180,.1,'square',.05);buzz(20);msg(w=='lock'?'Kilitli: önce anahtarlı fırçayı çıkar.':`Buzlu: ${s.ice-melt()} fırça daha çıkar.`);kick();return}
- if(w){G.an.set(k,{t:now,hit:gap(s)+.3});G.combo=0;tone(130,.16,'triangle',.25,.06,70);buzz([30,30,30]);G.miss++;msg('Önü kapalı. Önce yolundaki fırçayı çıkar.');
-  if(G.i||G.day)G.hp--;if(G.miss>1)$('hint').classList.add('pulse');hud();if(G.hp<=0){G.over=1;const g=G;setTimeout(()=>G==g&&lose(),550)}kick();return}
+ if(w){G.an.set(k,{t:now,hit:gap(s)+.3});G.combo=0;tone(130,.16,'triangle',.25,.06,70);buzz([30,30,30]);G.miss++;msg('Önü kapalı, bir kalp gitti. Önce yolundaki fırçayı çıkar.');
+  G.hp--;if(G.miss>1)$('hint').classList.add('pulse');hud();if(G.hp<=0){G.over=1;const g=G;setTimeout(()=>G==g&&lose(),550)}kick();return}
  G.live.delete(k);G.an.set(k,{t:now,out:1});G.combo=now-G.last<1600?G.combo+1:1;G.last=now;actx();swish();sing(G.n);buzz(12);
  if(G.combo>=3)msg(`${G.combo} darbe üst üste!`);else if(G.combo==1&&G.n-G.live.size>2)msg('');hud();
  if(!G.live.size){G.over=1;const g=G;setTimeout(()=>G==g&&win(),still?300:1500)}kick()}
