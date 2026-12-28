@@ -157,7 +157,10 @@ function sing(n){try{actx();busOn();E??=engine();const now=ac.currentTime,k=n-G.
   E.to=k==n?1e9:G.cut[k];const left=G.cut[k]-E.p;E.v=Math.max(E.v0*.6,Math.min(E.v0*4,Math.sqrt(left*G.cut[n]/n)/Math.max(.09,E.iv)));pos=G.cut[k];cur=E.at+left/E.v;mel++;pump();if(!tick)tick=setInterval(pump,20)}catch{}}
 function whole(){hush();actx();busOn();cur=part(song,0,total(song),ac.currentTime+.05);drum(cur,.7);noise(cur,1.4,5200,.12);return cur-ac.currentTime}
 // fırça hışırtısı: kısa filtreli gürültü
-let nb;const swish=()=>{try{if(st.mute)return;if(!nb){nb=ac.createBuffer(1,ac.sampleRate*.35,ac.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/d.length)}const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nb;f.type='bandpass';f.frequency.value=2400;f.Q.value=.8;g.gain.value=.09;s.connect(f).connect(g).connect(ac.destination);s.start()}catch{}};
+let nb;const swish=()=>{try{if(st.mute)return;if(!nb){nb=ac.createBuffer(1,ac.sampleRate*.35,ac.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/d.length)}const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nb;f.type='bandpass';f.frequency.value=2400;f.Q.value=.8;g.gain.value=.045;s.connect(f).connect(g).connect(ac.destination);s.start()}catch{}};
+// kazanma sesi: ezginin son notasından yükselen çan dizisi (üçlü yok, her makama uyar); ezgi bitince başlar
+function cheer(){try{if(st.mute)return;actx();let r=song.n.filter(x=>x[0]).pop()?.[0]??72;while(r<72)r+=12;while(r>=84)r-=12;const w=Math.max(0,Math.min(1.2,cur-ac.currentTime)),f=p=>440*2**((p-69)/12);
+ [[0,0],[7,.09],[12,.18],[19,.27],[24,.38]].forEach(([d,t],i)=>{tone(f(r+d),i==4?1:.4,'triangle',.11,w+t);tone(f(r+d)*2,i==4?.7:.22,'sine',.04,w+t)})}catch{}}
 const buzz=p=>{try{navigator.vibrate?.(p)}catch{}};
 const IM={},img=u=>{if(!IM[u]){const m=IM[u]=new Image;m.onload=()=>{if(G)kick()};m.src=u}return IM[u]},ready=m=>m.complete&&m.naturalWidth;
 function fit(c){const r=c.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2.5),w=Math.round(r.width*d),h=Math.round(r.height*d);if(c.width!=w||c.height!=h){c.width=w;c.height=h}const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,r.width+2,r.height+2);return[g,r.width,r.height]}
@@ -257,7 +260,7 @@ const mute=()=>{const b=$('mu');b.setAttribute('aria-label',st.mute?'Sesi aç':'
 $('again').onclick=()=>open(G.i,G.day);$('back').onclick=home;
 function lose(){tone(300,.5,'triangle',.15,0,120);pane(`<h1>Kalbin bitti</h1><p>Manzaranın %${Math.round(melt()/G.n*100)} kadarı boyanmıştı.</p>${G.revived?'':'<button class="go" id="rv">Reklam izle, devam et</button>'}<button class="alt" id="rt">Baştan başla</button><button class="txt" id="hm">Manzaralara dön</button>`);
  if($('rv'))$('rv').onclick=()=>ad('Ödüllü reklam: izleyen oyuncu 3 kalple kaldığı yerden sürer.',()=>{G.hp=3;G.over=0;G.revived=1;G.miss=0;msg('Kaldığın yerden devam.');hud();kick()});$('rt').onclick=()=>open(G.i,G.day);$('hm').onclick=home}
-function win(){const g=G,sec=Math.round((performance.now()-G.t0)/1000),old=doneN();buzz([20,40,20,40,60]);
+function win(){const g=G,sec=Math.round((performance.now()-G.t0)/1000),old=doneN();buzz([20,40,20,40,60]);cheer();
  if(G.day){if(st.day!=today()){st.streak=st.day==today(-1)?st.streak+1:1;st.day=today()}}else st.done[G.i]=1;st.plays++;save();
  const N=doneN(),sk=N>old&&SK.find(s=>s.at==N),end=!g.day&&N==LV.length&&N>old;
  pane(`<img id="wc" src="${src(g.i)}" alt="${G.l.t}"><h1>${end?'İstanbul tamamlandı':G.l.t}</h1><p>${G.n} darbe, ${sec} saniye, ${3-G.hp?`${G.hp} kalp kaldı`:'hiç kalp kaybetmedin'}. Melodi: ${song.t}.${G.day?` Seri: ${st.streak} gün.`:''}${sk?` Yeni fırça açıldı: ${sk.t}.`:''}</p>${g.day||g.i==LV.length-1?'':'<button class="go" id="nx">Sonraki manzara</button>'}<div class="two"><button class="alt" id="ls">Marşı dinle</button><button class="alt" id="hm">Manzaralar</button></div>`);
